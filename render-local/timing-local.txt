@@ -1,0 +1,8 @@
+composition=SejarahIndonesiaTest
+frames=450
+fps=30
+resolution=1080x1920
+machine=local-vm
+cpus=4
+node=v24.22.1
+render_seconds=48
