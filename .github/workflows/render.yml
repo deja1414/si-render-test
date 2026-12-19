@@ -1,0 +1,75 @@
+# Uji render video Sejarah Indonesia via GitHub Actions.
+# Bandingkan waktu render di runner ubuntu-latest (gratis, repo publik)
+# dengan baseline render lokal di VM.
+#
+# Cara pakai (setelah repo publik tersambung):
+#   1. Push repo ini ke GitHub (repo publik).
+#   2. Buka tab Actions > "Render test" > Run workflow.
+#   3. Unduh artifact "si-render-test" (berisi video.mp4 + timing.txt).
+#   4. Bandingkan render_seconds di timing.txt dengan baseline lokal
+#      di README.md / render-local/timing-local.txt.
+name: Render test
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+
+      - name: Install system deps for headless Chromium
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 libdrm2 \
+            libxkbcommon0 libxcomposite1 libxdamage1 libxfixes3 \
+            libxrandr2 libgbm1 libasound2 libpango-1.0-0 libcairo2
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Show runner info
+        run: |
+          echo "cpus=$(nproc)"
+          free -h
+          node --version
+          npm --version
+
+      - name: Render composition (timed)
+        run: |
+          mkdir -p out
+          START=$(date +%s)
+          npx remotion render SejarahIndonesiaTest out/video.mp4 --is-production=false
+          END=$(date +%s)
+          DURATION=$((END - START))
+          echo "composition=SejarahIndonesiaTest" > timing.txt
+          echo "frames=450" >> timing.txt
+          echo "fps=30" >> timing.txt
+          echo "resolution=1080x1920" >> timing.txt
+          echo "runner=ubuntu-latest" >> timing.txt
+          echo "render_seconds=${DURATION}" >> timing.txt
+          echo "render_started=$(date -d @${START} -u +%Y-%m-%dT%H:%M:%SZ)" >> timing.txt
+          echo "render_finished=$(date -d @${END} -u +%Y-%m-%dT%H:%M:%SZ)" >> timing.txt
+          echo "Render took ${DURATION}s"
+          cat timing.txt
+          ls -lh out/video.mp4
+
+      - name: Upload rendered video + timing
+        uses: actions/upload-artifact@v4
+        with:
+          name: si-render-test
+          path: |
+            out/video.mp4
+            timing.txt
+          retention-days: 7
